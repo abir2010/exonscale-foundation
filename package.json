@@ -1,0 +1,31 @@
+{
+  "name": "exonscale-foundation",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @exonscale/web",
+    "dev:api": "npm run dev -w @exonscale/api",
+    "dev": "concurrently \"npm run dev:web\" \"npm run dev:api\"",
+    "build": "npm run build -w @exonscale/web && npm run build -w @exonscale/api",
+    "lint": "npm run lint -w @exonscale/web && npm run lint -w @exonscale/api",
+    "test": "npm run test -w @exonscale/api",
+    "typecheck": "npm run typecheck -w @exonscale/web && npm run typecheck -w @exonscale/api",
+    "prepare": "husky",
+    "validate": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "commitlint": "commitlint --edit"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "concurrently": "^9.1.2",
+    "husky": "^9.1.7"
+  },
+  "engines": {
+    "node": ">=20.11.0",
+    "npm": ">=10.0.0"
+  }
+}
