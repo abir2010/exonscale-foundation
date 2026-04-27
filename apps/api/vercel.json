@@ -6,16 +6,13 @@
       "maxDuration": 30
     }
   },
+  "routes": [
+    { "src": "/(.*)", "dest": "api/index.ts" }
+  ],
   "crons": [
     {
-      "path": "/api/v1/outreach/dispatch",
-      "schedule": "*/1 * * * *"
-    }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "api/index.ts"
+      "path": "/api/automation",
+      "schedule": "0 0 * * *"
     }
   ]
 }
