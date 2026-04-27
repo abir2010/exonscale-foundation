@@ -27,6 +27,8 @@ npm run dev
 - `npm run lint`
 - `npm run typecheck`
 - `npm run test`
+- `npm run repo:setup -- <owner/repo>`
+- `npm run repo:sync`
 
 ## Deployment Model
 - Deploy `apps/web` as a Vercel Next.js project.
@@ -39,6 +41,26 @@ npm run dev
 - `docs/delivery-plan.md`
 - `docs/risk-register.md`
 - `docs/git-commit-architecture.md`
+- `docs/exo-13-github-repo-sync.md`
 - `docs/exo-4-architecture-blueprint.md`
 - `docs/exo-4-delivery-plan.md`
 - `docs/exo-4-risk-register.md`
+
+## GitHub Repo + Auto Sync (EXO-13)
+1. Authenticate GitHub CLI once:
+```bash
+gh auth login
+```
+2. Create/connect the remote repo and push code:
+```bash
+npm run repo:setup -- exonscale/<repo-name>
+```
+3. Enable automatic push on each commit (opt-in):
+```bash
+EXONSCALE_AUTO_PUSH=1
+```
+
+How it works:
+- `.husky/post-commit` runs `scripts/git-auto-sync.mjs` after every commit.
+- Auto-push runs only when `EXONSCALE_AUTO_PUSH=1`.
+- The script skips push when `origin` is missing, when branch is detached, or when local is behind remote.

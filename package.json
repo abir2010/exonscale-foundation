@@ -16,7 +16,9 @@
     "typecheck": "npm run typecheck -w @exonscale/web && npm run typecheck -w @exonscale/api",
     "prepare": "husky",
     "validate": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "commitlint": "commitlint --edit"
+    "commitlint": "commitlint --edit",
+    "repo:setup": "node scripts/setup-github-repo.mjs",
+    "repo:sync": "node scripts/git-auto-sync.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.8.0",

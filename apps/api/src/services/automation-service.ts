@@ -29,6 +29,15 @@ type CreateJobInput = {
   integration?: string;
 };
 
+type UpdateJobInput = {
+  id: string;
+  key?: string;
+  name?: string;
+  status?: AutomationJobStatus;
+  trigger?: AutomationJobTrigger;
+  integration?: string | null;
+};
+
 const fallbackJobs: AutomationJobRecord[] = [
   {
     id: "scaffold-email-digest",
@@ -95,9 +104,118 @@ export async function createAutomationJob(input: CreateJobInput): Promise<Automa
   };
 }
 
+export async function getAutomationJobById(id: string): Promise<AutomationJobRecord> {
+  if (mongoose.connection.readyState !== 1) {
+    const fallbackJob = fallbackJobs.find((job) => job.id === id || job.key === id);
+    if (!fallbackJob) {
+      throw new HttpError(404, "job_not_found", `Automation job '${id}' was not found.`);
+    }
+
+    return fallbackJob;
+  }
+
+  const job = await AutomationJobModel.findOne(buildJobLookupFilter(id));
+  if (!job) {
+    throw new HttpError(404, "job_not_found", `Automation job '${id}' was not found.`);
+  }
+
+  return toAutomationJobRecord(job);
+}
+
+export async function updateAutomationJob(input: UpdateJobInput): Promise<AutomationJobRecord> {
+  if (mongoose.connection.readyState !== 1) {
+    throw new HttpError(
+      503,
+      "database_unavailable",
+      "MongoDB is not connected. Job updates are disabled until connectivity is restored."
+    );
+  }
+
+  const job = await AutomationJobModel.findOne(buildJobLookupFilter(input.id));
+  if (!job) {
+    throw new HttpError(404, "job_not_found", `Automation job '${input.id}' was not found.`);
+  }
+
+  if (input.key && input.key !== job.key) {
+    const existing = await AutomationJobModel.findOne({
+      key: input.key,
+      _id: { $ne: job._id }
+    }).lean();
+    if (existing) {
+      throw new HttpError(409, "job_key_conflict", `Automation job key '${input.key}' already exists.`);
+    }
+  }
+
+  if (input.key !== undefined) {
+    job.key = input.key;
+  }
+  if (input.name !== undefined) {
+    job.name = input.name;
+  }
+  if (input.status !== undefined) {
+    job.status = input.status;
+  }
+  if (input.trigger !== undefined) {
+    job.trigger = input.trigger;
+  }
+  if (input.integration !== undefined) {
+    job.integration = input.integration ?? undefined;
+  }
+
+  await job.save();
+  return toAutomationJobRecord(job);
+}
+
+export async function deleteAutomationJob(id: string): Promise<{ id: string }> {
+  if (mongoose.connection.readyState !== 1) {
+    throw new HttpError(
+      503,
+      "database_unavailable",
+      "MongoDB is not connected. Job deletion is disabled until connectivity is restored."
+    );
+  }
+
+  const deleted = await AutomationJobModel.findOneAndDelete(buildJobLookupFilter(id));
+  if (!deleted) {
+    throw new HttpError(404, "job_not_found", `Automation job '${id}' was not found.`);
+  }
+
+  return { id: deleted._id.toString() };
+}
+
 function filterFallbackJobs(input: ListJobsInput): AutomationJobRecord[] {
   const filtered = input.status
     ? fallbackJobs.filter((job) => job.status === input.status)
     : fallbackJobs;
   return filtered.slice(0, input.limit);
+}
+
+function buildJobLookupFilter(id: string): { _id?: mongoose.Types.ObjectId; key?: string } {
+  if (mongoose.Types.ObjectId.isValid(id)) {
+    return { _id: new mongoose.Types.ObjectId(id) };
+  }
+
+  return { key: id };
+}
+
+function toAutomationJobRecord(job: {
+  _id: { toString(): string };
+  key: string;
+  name: string;
+  status: AutomationJobStatus;
+  trigger: AutomationJobTrigger;
+  integration?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}): AutomationJobRecord {
+  return {
+    id: job._id.toString(),
+    key: job.key,
+    name: job.name,
+    status: job.status,
+    trigger: job.trigger,
+    integration: job.integration ?? null,
+    createdAt: job.createdAt.toISOString(),
+    updatedAt: job.updatedAt.toISOString()
+  };
 }

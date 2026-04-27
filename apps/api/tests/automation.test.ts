@@ -30,4 +30,42 @@ describe("automation jobs route", () => {
     expect(response.status).toBe(503);
     expect(response.body.error).toBe("database_unavailable");
   });
+
+  it("returns a single fallback job payload when db is disconnected", async () => {
+    const response = await request(app).get("/api/v1/automation/jobs/scaffold-email-digest");
+
+    expect(response.status).toBe(200);
+    expect(response.body.item.key).toBe("email-digest");
+    expect(response.body.meta.message).toBe("automation job fetched");
+  });
+
+  it("returns not_found for unknown job id in fallback mode", async () => {
+    const response = await request(app).get("/api/v1/automation/jobs/does-not-exist");
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe("job_not_found");
+  });
+
+  it("rejects empty patch payload", async () => {
+    const response = await request(app).patch("/api/v1/automation/jobs/scaffold-email-digest").send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("invalid_body");
+  });
+
+  it("returns a typed error when updating jobs without db connection", async () => {
+    const response = await request(app).patch("/api/v1/automation/jobs/scaffold-email-digest").send({
+      status: "active"
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toBe("database_unavailable");
+  });
+
+  it("returns a typed error when deleting jobs without db connection", async () => {
+    const response = await request(app).delete("/api/v1/automation/jobs/scaffold-email-digest");
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toBe("database_unavailable");
+  });
 });

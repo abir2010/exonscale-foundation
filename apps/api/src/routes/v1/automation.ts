@@ -3,7 +3,10 @@ import { z } from "zod";
 import { HttpError } from "../../lib/http-error";
 import {
   createAutomationJob,
+  deleteAutomationJob,
+  getAutomationJobById,
   listAutomationJobs,
+  updateAutomationJob,
   type AutomationJobStatus,
   type AutomationJobTrigger
 } from "../../services/automation-service";
@@ -23,6 +26,28 @@ const createJobBodySchema = z.object({
   integration: z.string().trim().min(2).max(80).optional()
 });
 
+const jobParamsSchema = z.object({
+  jobId: z.string().trim().min(1).max(120)
+});
+
+const updateJobBodySchema = z
+  .object({
+    key: z.string().trim().min(2).max(80).regex(/^[a-z0-9-]+$/, "key must be kebab-case").optional(),
+    name: z.string().trim().min(2).max(120).optional(),
+    status: z.enum(["draft", "active", "paused"]).optional(),
+    trigger: z.enum(["manual", "schedule", "event"]).optional(),
+    integration: z.string().trim().min(2).max(80).nullable().optional()
+  })
+  .refine(
+    (payload) =>
+      payload.key !== undefined ||
+      payload.name !== undefined ||
+      payload.status !== undefined ||
+      payload.trigger !== undefined ||
+      payload.integration !== undefined,
+    { message: "At least one field must be provided for update." }
+  );
+
 automationRouter.get("/jobs", async (req, res, next) => {
   try {
     const parsed = listJobsQuerySchema.safeParse(req.query);
@@ -40,6 +65,25 @@ automationRouter.get("/jobs", async (req, res, next) => {
       meta: {
         message: "automation jobs fetched",
         count: items.length
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+automationRouter.get("/jobs/:jobId", async (req, res, next) => {
+  try {
+    const parsedParams = jobParamsSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new HttpError(400, "invalid_params", "Invalid route parameters.", parsedParams.error.flatten());
+    }
+
+    const item = await getAutomationJobById(parsedParams.data.jobId);
+    res.status(200).json({
+      item,
+      meta: {
+        message: "automation job fetched"
       }
     });
   } catch (error) {
@@ -66,6 +110,57 @@ automationRouter.post("/jobs", async (req, res, next) => {
       item: created,
       meta: {
         message: "automation job created"
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+automationRouter.patch("/jobs/:jobId", async (req, res, next) => {
+  try {
+    const parsedParams = jobParamsSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new HttpError(400, "invalid_params", "Invalid route parameters.", parsedParams.error.flatten());
+    }
+
+    const parsedBody = updateJobBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new HttpError(400, "invalid_body", "Invalid job update payload.", parsedBody.error.flatten());
+    }
+
+    const item = await updateAutomationJob({
+      id: parsedParams.data.jobId,
+      key: parsedBody.data.key,
+      name: parsedBody.data.name,
+      status: parsedBody.data.status as AutomationJobStatus | undefined,
+      trigger: parsedBody.data.trigger as AutomationJobTrigger | undefined,
+      integration: parsedBody.data.integration
+    });
+
+    res.status(200).json({
+      item,
+      meta: {
+        message: "automation job updated"
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+automationRouter.delete("/jobs/:jobId", async (req, res, next) => {
+  try {
+    const parsedParams = jobParamsSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new HttpError(400, "invalid_params", "Invalid route parameters.", parsedParams.error.flatten());
+    }
+
+    const item = await deleteAutomationJob(parsedParams.data.jobId);
+    res.status(200).json({
+      item,
+      meta: {
+        message: "automation job deleted"
       }
     });
   } catch (error) {
